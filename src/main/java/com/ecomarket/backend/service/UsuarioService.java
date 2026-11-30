@@ -1,6 +1,9 @@
 package com.ecomarket.backend.service;
 
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -79,6 +82,13 @@ public class UsuarioService {
     public Usuario buscar(String id) {
         return usuarioRepository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Usuario", id));
+    }
+
+    /** Usuarios por id, para mostrar datos del cliente en listas de boletas (los inexistentes se omiten). */
+    public Map<String, Usuario> buscarPorIds(Collection<String> ids) {
+        Map<String, Usuario> porId = new HashMap<>();
+        usuarioRepository.findAllById(ids).forEach(usuario -> porId.put(usuario.getId(), usuario));
+        return porId;
     }
 
     private void validarEmailDisponible(String email) {

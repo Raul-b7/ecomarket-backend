@@ -27,6 +27,7 @@ import com.ecomarket.backend.exception.StockInsuficienteException;
 import com.ecomarket.backend.model.Boleta;
 import com.ecomarket.backend.model.EstadoBoleta;
 import com.ecomarket.backend.model.Producto;
+import com.ecomarket.backend.model.Usuario;
 import com.ecomarket.backend.repository.BoletaRepository;
 import com.ecomarket.backend.repository.ProductoRepository;
 
@@ -89,6 +90,20 @@ class BoletaServiceTest {
         assertThat(miel.getStock()).isEqualTo(8);
         assertThat(jabon.getStock()).isZero();
         verify(productoRepository).saveAll(anyList());
+    }
+
+    @Test
+    void laBoletaIncluyeNombreYEmailDelCliente() {
+        when(usuarioService.buscar(USUARIO)).thenReturn(Usuario.builder().id(USUARIO).nombre("Ana Pérez")
+                .email("ana@correo.cl").build());
+        when(productoRepository.findById("miel")).thenReturn(Optional.of(miel));
+        when(boletaRepository.findTopByOrderByNumeroDesc()).thenReturn(Optional.empty());
+        simularGuardadoDeBoleta();
+
+        BoletaResponse boleta = boletaService.crear(USUARIO, compra(null, item("miel", 1)));
+
+        assertThat(boleta.usuarioNombre()).isEqualTo("Ana Pérez");
+        assertThat(boleta.usuarioEmail()).isEqualTo("ana@correo.cl");
     }
 
     @Test

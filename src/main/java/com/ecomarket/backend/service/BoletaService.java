@@ -5,7 +5,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import com.ecomarket.backend.dto.BoletaDtos.BoletaRequest;
@@ -18,6 +20,7 @@ import com.ecomarket.backend.model.Boleta;
 import com.ecomarket.backend.model.DetalleBoleta;
 import com.ecomarket.backend.model.EstadoBoleta;
 import com.ecomarket.backend.model.Producto;
+import com.ecomarket.backend.model.Usuario;
 import com.ecomarket.backend.repository.BoletaRepository;
 import com.ecomarket.backend.repository.ProductoRepository;
 
@@ -47,7 +50,7 @@ public class BoletaService {
      * @throws StockInsuficienteException  si algún producto no tiene stock suficiente (409)
      */
     public BoletaResponse crear(String usuarioId, BoletaRequest request) {
-        usuarioService.buscar(usuarioId);
+        Usuario cliente = usuarioService.buscar(usuarioId);
         Map<String, Integer> cantidades = agruparItems(request.items());
         String cupon = normalizarCupon(request.cupon());
 
@@ -96,21 +99,28 @@ public class BoletaService {
                 .estado(EstadoBoleta.PAGADA)
                 .detalles(detalles)
                 .build();
-        return BoletaResponse.de(boletaRepository.save(boleta));
+        return BoletaResponse.de(boletaRepository.save(boleta), cliente);
     }
 
+    /** Todas las boletas, de la más reciente a la más antigua, con el nombre y email del cliente. */
     public List<BoletaResponse> listar() {
-        return boletaRepository.findAll().stream().map(BoletaResponse::de).toList();
+        List<Boleta> boletas = boletaRepository.findAll(Sort.by(Sort.Direction.DESC, "numero"));
+        Map<String, Usuario> clientes = usuarioService
+                .buscarPorIds(boletas.stream().map(Boleta::getUsuarioId).collect(Collectors.toSet()));
+        return boletas.stream().map(b -> BoletaResponse.de(b, clientes.get(b.getUsuarioId()))).toList();
     }
 
     public BoletaResponse obtener(String id) {
-        return boletaRepository.findById(id)
-                .map(BoletaResponse::de)
+        Boleta boleta = boletaRepository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Boleta", id));
+        Usuario cliente = usuarioService.buscarPorIds(List.of(boleta.getUsuarioId())).get(boleta.getUsuarioId());
+        return BoletaResponse.de(boleta, cliente);
     }
 
     public List<BoletaResponse> listarPorUsuario(String usuarioId) {
-        return boletaRepository.findByUsuarioIdOrderByFechaDesc(usuarioId).stream().map(BoletaResponse::de).toList();
+        Usuario cliente = usuarioService.buscar(usuarioId);
+        return boletaRepository.findByUsuarioIdOrderByFechaDesc(usuarioId).stream()
+                .map(b -> BoletaResponse.de(b, cliente)).toList();
     }
 
     /** Descuento redondeado al peso, igual que el frontend (Math.round). */

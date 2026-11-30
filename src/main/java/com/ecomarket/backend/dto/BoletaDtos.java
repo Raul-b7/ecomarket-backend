@@ -6,6 +6,7 @@ import java.util.List;
 import com.ecomarket.backend.model.Boleta;
 import com.ecomarket.backend.model.DetalleBoleta;
 import com.ecomarket.backend.model.EstadoBoleta;
+import com.ecomarket.backend.model.Usuario;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -54,12 +55,14 @@ public final class BoletaDtos {
         }
     }
 
-    @Schema(description = "Boleta con su detalle")
+    @Schema(description = "Boleta con su detalle y los datos del cliente")
     public record BoletaResponse(
             String id,
             @Schema(example = "1") Long numero,
             Instant fecha,
             String usuarioId,
+            @Schema(example = "Ana Pérez", description = "Null si el usuario ya no existe") String usuarioNombre,
+            @Schema(example = "ana@correo.cl", description = "Null si el usuario ya no existe") String usuarioEmail,
             @Schema(example = "15980") Integer subtotal,
             @Schema(example = "1598") Integer descuento,
             @Schema(example = "ECO10") String cupon,
@@ -68,9 +71,11 @@ public final class BoletaDtos {
             EstadoBoleta estado,
             List<DetalleBoletaResponse> detalles) {
 
-        public static BoletaResponse de(Boleta b) {
-            return new BoletaResponse(b.getId(), b.getNumero(), b.getFecha(), b.getUsuarioId(), b.getSubtotal(),
-                    b.getDescuento(), b.getCupon(), b.getEnvio(), b.getTotal(), b.getEstado(),
+        /** @param cliente usuario dueño de la boleta; puede ser null si fue eliminado. */
+        public static BoletaResponse de(Boleta b, Usuario cliente) {
+            return new BoletaResponse(b.getId(), b.getNumero(), b.getFecha(), b.getUsuarioId(),
+                    cliente != null ? cliente.getNombre() : null, cliente != null ? cliente.getEmail() : null,
+                    b.getSubtotal(), b.getDescuento(), b.getCupon(), b.getEnvio(), b.getTotal(), b.getEstado(),
                     b.getDetalles().stream().map(DetalleBoletaResponse::de).toList());
         }
     }

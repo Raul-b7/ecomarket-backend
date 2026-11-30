@@ -137,7 +137,8 @@ class SeguridadTest {
     @Test
     void clienteCompraComoElUsuarioDelToken() throws Exception {
         when(boletaService.crear(eq("id-cliente"), any(BoletaRequest.class))).thenReturn(new BoletaResponse("b1", 1L,
-                Instant.now(), "id-cliente", 3490, 0, null, 2990, 6480, EstadoBoleta.PAGADA, List.of()));
+                Instant.now(), "id-cliente", "CLIENTE", "id-cliente@correo.cl", 3490, 0, null, 2990, 6480,
+                EstadoBoleta.PAGADA, List.of()));
 
         mockMvc.perform(post("/api/v1/boletas").header(HttpHeaders.AUTHORIZATION, bearer(cliente))
                 .contentType(MediaType.APPLICATION_JSON)
