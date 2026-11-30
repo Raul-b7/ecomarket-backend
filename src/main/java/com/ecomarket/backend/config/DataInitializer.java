@@ -1,5 +1,6 @@
 package com.ecomarket.backend.config;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,6 +17,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -70,6 +72,32 @@ public class DataInitializer implements CommandLineRunner {
             "/image/Jabon artesanal de avena-1.png", "/image/Jabón artesanal de avena-1.png",
             "/image/Shampoo solido natural-1.png", "/image/Shampoo sólido natural-1.png");
 
+    /** Textos correctos (con tildes) de los productos iniciales, tomados de productos.json del frontend. */
+    record TextosProducto(String nombre, String descripcion, String alt, String imagen) {
+    }
+
+    static final Map<String, TextosProducto> TEXTOS_CORRECTOS = Map.of(
+            "cepillo-de-fibra-natural", new TextosProducto("Cepillo de fibra natural",
+                    "Cepillo de limpieza elaborado con fibras vegetales y mango de madera certificada.",
+                    "Cepillo de fibra natural", "/image/Cepillo de fibra natural-1.png"),
+            "bolsas-reutilizables-set-x3", new TextosProducto("Bolsas reutilizables (set x3)",
+                    "Bolsas de malla para compras a granel, lavables y resistentes, ideales para frutas y verduras.",
+                    "Set de bolsas reutilizables de malla", "/image/Bolsas reutilizables (set x3).png"),
+            "shampoo-solido-natural", new TextosProducto("Shampoo sólido natural",
+                    "Barra de shampoo libre de sulfatos, formulada con ingredientes de origen natural.",
+                    "Shampoo sólido natural", "/image/Shampoo sólido natural-1.png"),
+            "jabon-artesanal-de-avena", new TextosProducto("Jabón artesanal de avena",
+                    "Jabón elaborado de forma artesanal con avena y aceites vegetales, apto para piel sensible.",
+                    "Jabón artesanal de avena", "/image/Jabón artesanal de avena-1.png"),
+            "miel-organica-500g", new TextosProducto("Miel orgánica 500g",
+                    "Miel pura de apicultura orgánica, sin aditivos ni procesos industriales.",
+                    "Miel orgánica", "/image/Miel orgánica 500g-1.png"),
+            "quinoa-organica-500g", new TextosProducto("Quinoa orgánica 500g",
+                    "Quinoa cultivada sin pesticidas, envasada en empaques de bajo impacto ambiental.",
+                    "Quinoa orgánica", "/image/Quinoa orgánica 500g-1.png"));
+
+    static final String RESPALDO_TILDES = "productos_respaldo_tildes";
+
     private static final Map<Rol, String> NOMBRES_DEMO = Map.of(
             Rol.ADMIN, "Administrador EcoMarket",
             Rol.VENDEDOR, "Vendedor EcoMarket",
@@ -87,6 +115,7 @@ public class DataInitializer implements CommandLineRunner {
         respaldarSiHayDatosAntiguos(resumen);
         Map<String, String> idCategoriaPorSlug = crearCategorias(resumen);
         migrarProductos(idCategoriaPorSlug, resumen);
+        corregirTildes(resumen);
         crearUsuariosDemo(resumen);
         eliminarColeccionDetallesVacia(resumen);
         verificar(resumen);
@@ -100,6 +129,22 @@ public class DataInitializer implements CommandLineRunner {
     /** Devuelve la ruta de imagen corregida, o la misma si no hay nada que corregir. */
     static String corregirImagen(String imagen) {
         return imagen == null ? null : CORRECCIONES_IMAGEN.getOrDefault(imagen, imagen);
+    }
+
+    /** Quita tildes y pasa a minúsculas, para comparar textos sin importar esas diferencias. */
+    static String sinTildes(String texto) {
+        return Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase();
+    }
+
+    /**
+     * Devuelve el texto correcto si el actual se diferencia SOLO en tildes o mayúsculas;
+     * en cualquier otro caso (por ejemplo, un texto editado por el ADMIN) devuelve null.
+     */
+    static String textoCorregido(String actual, String correcto) {
+        if (actual == null || correcto == null || actual.equals(correcto)) {
+            return null;
+        }
+        return sinTildes(actual).equals(sinTildes(correcto)) ? correcto : null;
     }
 
     /** Un documento es "antiguo" si su _id es un texto (slug) en vez de un ObjectId, o si no tiene slug. */
@@ -207,6 +252,45 @@ public class DataInitializer implements CommandLineRunner {
             migrados++;
         }
         resumen.add("Productos migrados: " + migrados + " | imágenes corregidas: " + imagenesCorregidas);
+    }
+
+    /** Agrega las tildes que faltan en nombre, descripción, alt e imagen de los productos iniciales. */
+    private void corregirTildes(List<String> resumen) {
+        List<Document> productos = mongoTemplate.findAll(Document.class, PRODUCTOS);
+        Map<Object, Document> cambiosPorId = new LinkedHashMap<>();
+        for (Document producto : productos) {
+            TextosProducto correctos = TEXTOS_CORRECTOS.get(producto.getString("slug"));
+            if (correctos == null) {
+                continue;
+            }
+            Document cambios = new Document();
+            Map<String, String> campos = Map.of("nombre", correctos.nombre(), "descripcion", correctos.descripcion(),
+                    "alt", correctos.alt(), "imagen", correctos.imagen());
+            campos.forEach((campo, correcto) -> {
+                String corregido = textoCorregido(producto.getString(campo), correcto);
+                if (corregido != null) {
+                    cambios.append(campo, corregido);
+                }
+            });
+            if (!cambios.isEmpty()) {
+                cambiosPorId.put(producto.get("_id"), cambios);
+            }
+        }
+        if (cambiosPorId.isEmpty()) {
+            return;
+        }
+        if (!mongoTemplate.collectionExists(RESPALDO_TILDES)) {
+            mongoTemplate.insert(productos, RESPALDO_TILDES);
+            resumen.add("Respaldo creado: " + productos.size() + " productos en '" + RESPALDO_TILDES + "'");
+        }
+        int campos = 0;
+        for (Map.Entry<Object, Document> cambio : cambiosPorId.entrySet()) {
+            Update update = new Update();
+            cambio.getValue().forEach(update::set);
+            mongoTemplate.updateFirst(Query.query(Criteria.where("_id").is(cambio.getKey())), update, PRODUCTOS);
+            campos += cambio.getValue().size();
+        }
+        resumen.add("Tildes corregidas: " + campos + " campos en " + cambiosPorId.size() + " productos");
     }
 
     private void crearUsuariosDemo(List<String> resumen) {

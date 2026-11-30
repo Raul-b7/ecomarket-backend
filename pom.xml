@@ -43,6 +43,12 @@
 			<artifactId>lombok</artifactId>
 			<optional>true</optional>
 		</dependency>
+		<!-- Documentación Swagger / OpenAPI en /swagger-ui.html -->
+		<dependency>
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+			<version>2.8.13</version>
+		</dependency>
 		<!-- BCrypt para cifrar contraseñas (en la FASE C se reemplaza por spring-boot-starter-security) -->
 		<dependency>
 			<groupId>org.springframework.security</groupId>

@@ -31,6 +31,28 @@ class DataInitializerTest {
     }
 
     @Test
+    void corrigeTextosQueSoloDifierenEnTildesOMayusculas() {
+        assertThat(DataInitializer.textoCorregido("Miel organica 500g", "Miel orgánica 500g"))
+                .isEqualTo("Miel orgánica 500g");
+        assertThat(DataInitializer.textoCorregido("shampoo solido natural", "Shampoo sólido natural"))
+                .isEqualTo("Shampoo sólido natural");
+        assertThat(DataInitializer.textoCorregido("/image/Quinoa organica 500g-1.png", "/image/Quinoa orgánica 500g-1.png"))
+                .isEqualTo("/image/Quinoa orgánica 500g-1.png");
+    }
+
+    @Test
+    void noPisaTextosCorrectosNiEditadosPorElAdmin() {
+        assertThat(DataInitializer.textoCorregido("Miel orgánica 500g", "Miel orgánica 500g")).isNull();
+        assertThat(DataInitializer.textoCorregido("Miel de ulmo 1kg", "Miel orgánica 500g")).isNull();
+        assertThat(DataInitializer.textoCorregido(null, "Miel orgánica 500g")).isNull();
+    }
+
+    @Test
+    void tieneTextosCorrectosParaLosSeisProductos() {
+        assertThat(DataInitializer.TEXTOS_CORRECTOS).hasSize(6);
+    }
+
+    @Test
     void detectaFormatosAntiguosYActual() {
         Document original = new Document("_id", new ObjectId()).append("id", "miel-organica-500g");
         Document conSlugComoId = new Document("_id", "miel-organica-500g");

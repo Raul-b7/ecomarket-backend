@@ -1,0 +1,148 @@
+package com.ecomarket.backend.service;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.stereotype.Service;
+
+import com.ecomarket.backend.dto.BoletaDtos.BoletaRequest;
+import com.ecomarket.backend.dto.BoletaDtos.BoletaResponse;
+import com.ecomarket.backend.dto.BoletaDtos.ItemCompraRequest;
+import com.ecomarket.backend.exception.RecursoNoEncontradoException;
+import com.ecomarket.backend.exception.ReglaNegocioException;
+import com.ecomarket.backend.exception.StockInsuficienteException;
+import com.ecomarket.backend.model.Boleta;
+import com.ecomarket.backend.model.DetalleBoleta;
+import com.ecomarket.backend.model.EstadoBoleta;
+import com.ecomarket.backend.model.Producto;
+import com.ecomarket.backend.repository.BoletaRepository;
+import com.ecomarket.backend.repository.ProductoRepository;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * Lógica de las compras: valida el carrito, calcula los montos, descuenta el stock y
+ * emite la boleta con un número correlativo.
+ */
+@Service
+@RequiredArgsConstructor
+public class BoletaService {
+
+    /** Cupones válidos y su porcentaje de descuento (igual que en el frontend). */
+    static final Map<String, Double> CUPONES = Map.of("ECO10", 0.10);
+    static final int COSTO_ENVIO = 2990;
+
+    private final BoletaRepository boletaRepository;
+    private final ProductoRepository productoRepository;
+    private final UsuarioService usuarioService;
+
+    /**
+     * Crea una compra para el usuario indicado.
+     *
+     * @throws ReglaNegocioException      si el carrito está vacío o el cupón no existe (400)
+     * @throws RecursoNoEncontradoException si el usuario o un producto no existe (404)
+     * @throws StockInsuficienteException  si algún producto no tiene stock suficiente (409)
+     */
+    public BoletaResponse crear(String usuarioId, BoletaRequest request) {
+        usuarioService.buscar(usuarioId);
+        Map<String, Integer> cantidades = agruparItems(request.items());
+        String cupon = normalizarCupon(request.cupon());
+
+        // 1. Validar todo antes de modificar nada (si algo falla, el stock queda intacto).
+        List<Producto> productos = new ArrayList<>();
+        List<DetalleBoleta> detalles = new ArrayList<>();
+        int subtotal = 0;
+        for (Map.Entry<String, Integer> item : cantidades.entrySet()) {
+            Producto producto = productoRepository.findById(item.getKey())
+                    .orElseThrow(() -> new RecursoNoEncontradoException("Producto", item.getKey()));
+            int cantidad = item.getValue();
+            if (producto.getStock() < cantidad) {
+                throw new StockInsuficienteException(producto.getNombre(), producto.getStock(), cantidad);
+            }
+            int subtotalLinea = producto.getPrecio() * cantidad;
+            subtotal += subtotalLinea;
+            productos.add(producto);
+            detalles.add(DetalleBoleta.builder()
+                    .productoId(producto.getId())
+                    .nombreProducto(producto.getNombre())
+                    .precioUnitario(producto.getPrecio())
+                    .cantidad(cantidad)
+                    .subtotal(subtotalLinea)
+                    .build());
+        }
+
+        // 2. Calcular montos: el descuento se aplica solo sobre los productos, no sobre el envío.
+        int descuento = calcularDescuento(subtotal, cupon);
+        int total = subtotal - descuento + COSTO_ENVIO;
+
+        // 3. Descontar stock y guardar la boleta.
+        for (Producto producto : productos) {
+            producto.setStock(producto.getStock() - cantidades.get(producto.getId()));
+        }
+        productoRepository.saveAll(productos);
+
+        Boleta boleta = Boleta.builder()
+                .numero(siguienteNumero())
+                .fecha(Instant.now())
+                .usuarioId(usuarioId)
+                .subtotal(subtotal)
+                .descuento(descuento)
+                .cupon(cupon)
+                .envio(COSTO_ENVIO)
+                .total(total)
+                .estado(EstadoBoleta.PAGADA)
+                .detalles(detalles)
+                .build();
+        return BoletaResponse.de(boletaRepository.save(boleta));
+    }
+
+    public List<BoletaResponse> listar() {
+        return boletaRepository.findAll().stream().map(BoletaResponse::de).toList();
+    }
+
+    public BoletaResponse obtener(String id) {
+        return boletaRepository.findById(id)
+                .map(BoletaResponse::de)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Boleta", id));
+    }
+
+    public List<BoletaResponse> listarPorUsuario(String usuarioId) {
+        return boletaRepository.findByUsuarioIdOrderByFechaDesc(usuarioId).stream().map(BoletaResponse::de).toList();
+    }
+
+    /** Descuento redondeado al peso, igual que el frontend (Math.round). */
+    static int calcularDescuento(int subtotal, String cupon) {
+        return cupon == null ? 0 : (int) Math.round(subtotal * CUPONES.get(cupon));
+    }
+
+    /** Suma las cantidades si el mismo producto viene repetido en el carrito. */
+    private Map<String, Integer> agruparItems(List<ItemCompraRequest> items) {
+        if (items == null || items.isEmpty()) {
+            throw new ReglaNegocioException("El carrito está vacío");
+        }
+        Map<String, Integer> cantidades = new LinkedHashMap<>();
+        for (ItemCompraRequest item : items) {
+            cantidades.merge(item.productoId(), item.cantidad(), Integer::sum);
+        }
+        return cantidades;
+    }
+
+    /** Devuelve el cupón en mayúsculas, null si no se envió, o error 400 si no existe. */
+    private String normalizarCupon(String cupon) {
+        if (cupon == null || cupon.isBlank()) {
+            return null;
+        }
+        String codigo = cupon.trim().toUpperCase();
+        if (!CUPONES.containsKey(codigo)) {
+            throw new ReglaNegocioException("El cupón '" + codigo + "' no es válido");
+        }
+        return codigo;
+    }
+
+    private long siguienteNumero() {
+        return boletaRepository.findTopByOrderByNumeroDesc().map(b -> b.getNumero() + 1).orElse(1L);
+    }
+}

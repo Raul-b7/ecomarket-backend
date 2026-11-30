@@ -1,0 +1,89 @@
+package com.ecomarket.backend.service;
+
+import java.util.List;
+
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+import com.ecomarket.backend.dto.AuthDtos.RegistroRequest;
+import com.ecomarket.backend.dto.UsuarioDtos.UsuarioActualizarRequest;
+import com.ecomarket.backend.dto.UsuarioDtos.UsuarioRequest;
+import com.ecomarket.backend.dto.UsuarioDtos.UsuarioResponse;
+import com.ecomarket.backend.exception.ConflictoException;
+import com.ecomarket.backend.exception.RecursoNoEncontradoException;
+import com.ecomarket.backend.model.Rol;
+import com.ecomarket.backend.model.Usuario;
+import com.ecomarket.backend.repository.UsuarioRepository;
+
+import lombok.RequiredArgsConstructor;
+
+/** CRUD de usuarios. Las contraseñas se guardan siempre cifradas con BCrypt. */
+@Service
+@RequiredArgsConstructor
+public class UsuarioService {
+
+    private final UsuarioRepository usuarioRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public List<UsuarioResponse> listar() {
+        return usuarioRepository.findAll().stream().map(UsuarioResponse::de).toList();
+    }
+
+    public UsuarioResponse obtener(String id) {
+        return UsuarioResponse.de(buscar(id));
+    }
+
+    /** Crea un usuario con cualquier rol (uso del ADMIN). */
+    public UsuarioResponse crear(UsuarioRequest request) {
+        String email = request.email().trim();
+        validarEmailDisponible(email);
+        Usuario usuario = Usuario.builder()
+                .nombre(request.nombre().trim())
+                .email(email)
+                .password(passwordEncoder.encode(request.password()))
+                .rol(request.rol())
+                .activo(request.activo() == null || request.activo())
+                .build();
+        return UsuarioResponse.de(usuarioRepository.save(usuario));
+    }
+
+    /** Registro público: siempre crea un CLIENTE activo. */
+    public UsuarioResponse registrarCliente(RegistroRequest request) {
+        return crear(new UsuarioRequest(request.nombre(), request.email(), request.password(), Rol.CLIENTE, true));
+    }
+
+    /** Actualiza los datos. Si no viene password, se mantiene la actual. */
+    public UsuarioResponse actualizar(String id, UsuarioActualizarRequest request) {
+        Usuario usuario = buscar(id);
+        String email = request.email().trim();
+        usuarioRepository.findByEmail(email)
+                .filter(otro -> !otro.getId().equals(id))
+                .ifPresent(otro -> {
+                    throw new ConflictoException("El email '" + email + "' ya está registrado");
+                });
+        usuario.setNombre(request.nombre().trim());
+        usuario.setEmail(email);
+        usuario.setRol(request.rol());
+        usuario.setActivo(request.activo());
+        if (request.password() != null && !request.password().isBlank()) {
+            usuario.setPassword(passwordEncoder.encode(request.password()));
+        }
+        return UsuarioResponse.de(usuarioRepository.save(usuario));
+    }
+
+    public void eliminar(String id) {
+        usuarioRepository.delete(buscar(id));
+    }
+
+    /** Busca la entidad completa (la usan otros servicios, por ejemplo BoletaService). */
+    public Usuario buscar(String id) {
+        return usuarioRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Usuario", id));
+    }
+
+    private void validarEmailDisponible(String email) {
+        if (usuarioRepository.existsByEmail(email)) {
+            throw new ConflictoException("El email '" + email + "' ya está registrado");
+        }
+    }
+}
