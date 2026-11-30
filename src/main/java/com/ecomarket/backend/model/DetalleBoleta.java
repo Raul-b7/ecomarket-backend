@@ -1,9 +1,5 @@
 package com.ecomarket.backend.model;
 
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.index.Indexed;
-import org.springframework.data.mongodb.core.mapping.Document;
-
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -13,23 +9,15 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Línea de una boleta. Guarda una "foto" del nombre y precio del producto al momento
- * de la compra, para que la boleta no cambie si después el producto cambia de precio.
+ * Línea de una boleta (va embebida dentro de {@link Boleta}, no tiene colección propia).
+ * Guarda una "foto" del nombre y precio del producto al momento de la compra, para que
+ * la boleta no cambie si después el producto cambia de precio.
  */
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Document(collection = "detalles_boleta")
 public class DetalleBoleta {
-
-    @Id
-    private String id;
-
-    /** Referencia a {@link Boleta#getId()}. */
-    @NotBlank
-    @Indexed
-    private String boletaId;
 
     /** Referencia a {@link Producto#getId()}. */
     @NotBlank

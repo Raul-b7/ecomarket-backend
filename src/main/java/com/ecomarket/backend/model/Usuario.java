@@ -1,12 +1,8 @@
 package com.ecomarket.backend.model;
 
-import java.time.Instant;
-
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
-
-import com.fasterxml.jackson.annotation.JsonProperty;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -16,7 +12,10 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** Usuario del sistema con su rol. */
+/**
+ * Usuario del sistema con su rol. Esta clase nunca se devuelve directamente en la API:
+ * las respuestas usan DTOs sin el password.
+ */
 @Data
 @Builder
 @NoArgsConstructor
@@ -35,9 +34,8 @@ public class Usuario {
     @Indexed(unique = true)
     private String email;
 
-    /** Se guarda cifrada (BCrypt). Nunca se devuelve en las respuestas JSON. */
+    /** Hash BCrypt de la contraseña (nunca la contraseña en texto plano). */
     @NotBlank(message = "La contraseña es obligatoria")
-    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
 
     @NotNull(message = "El rol es obligatorio")
@@ -45,6 +43,4 @@ public class Usuario {
 
     @Builder.Default
     private boolean activo = true;
-
-    private Instant fechaCreacion;
 }

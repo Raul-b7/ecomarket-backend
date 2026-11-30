@@ -23,9 +23,14 @@ import lombok.NoArgsConstructor;
 @Document(collection = "productos")
 public class Producto {
 
-    /** Slug del producto, por ejemplo "jabon-artesanal-de-avena". */
+    /** ObjectId generado por MongoDB. */
     @Id
     private String id;
+
+    /** Identificador legible, por ejemplo "jabon-artesanal-de-avena". */
+    @NotBlank(message = "El slug del producto es obligatorio")
+    @Indexed(unique = true, sparse = true)
+    private String slug;
 
     @NotBlank(message = "El nombre del producto es obligatorio")
     private String nombre;

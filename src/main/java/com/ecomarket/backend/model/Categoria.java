@@ -1,6 +1,7 @@
 package com.ecomarket.backend.model;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import jakarta.validation.constraints.NotBlank;
@@ -9,10 +10,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/**
- * Categoría de productos. El id es un slug legible (por ejemplo "cuidado-personal"),
- * el mismo que usa el frontend en sus URLs.
- */
+/** Categoría de productos (por ejemplo, "Cuidado Personal"). */
 @Data
 @Builder
 @NoArgsConstructor
@@ -20,11 +18,15 @@ import lombok.NoArgsConstructor;
 @Document(collection = "categorias")
 public class Categoria {
 
+    /** ObjectId generado por MongoDB. */
     @Id
     private String id;
 
     @NotBlank(message = "El nombre de la categoría es obligatorio")
     private String nombre;
 
-    private String descripcion;
+    /** Identificador legible usado en las URLs del frontend, por ejemplo "cuidado-personal". */
+    @NotBlank(message = "El slug de la categoría es obligatorio")
+    @Indexed(unique = true, sparse = true)
+    private String slug;
 }
