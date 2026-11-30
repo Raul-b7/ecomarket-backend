@@ -30,6 +30,11 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @Tag(name = "Usuarios", description = "Administración de usuarios (solo ADMIN)")
+@ApiResponses({
+        @ApiResponse(responseCode = "401", description = "Sin token o token inválido",
+                content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "403", description = "Solo ADMIN",
+                content = @Content(schema = @Schema(implementation = ErrorResponse.class))) })
 @RestController
 @RequestMapping("/api/v1/usuarios")
 @RequiredArgsConstructor

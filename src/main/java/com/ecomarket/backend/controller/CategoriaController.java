@@ -24,6 +24,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +39,7 @@ public class CategoriaController {
 
     @Operation(summary = "Listar categorías")
     @ApiResponse(responseCode = "200", description = "Lista de categorías")
+    @SecurityRequirements
     @GetMapping
     public List<CategoriaResponse> listar() {
         return categoriaService.listar();
@@ -48,6 +50,7 @@ public class CategoriaController {
             @ApiResponse(responseCode = "200", description = "Categoría encontrada"),
             @ApiResponse(responseCode = "404", description = "Categoría no encontrada",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))) })
+    @SecurityRequirements
     @GetMapping("/{id}")
     public CategoriaResponse obtener(@PathVariable String id) {
         return categoriaService.obtener(id);
@@ -55,6 +58,10 @@ public class CategoriaController {
 
     @Operation(summary = "Crear una categoría", description = "Solo ADMIN.")
     @ApiResponses({
+            @ApiResponse(responseCode = "401", description = "Sin token o token inválido",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Solo ADMIN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "201", description = "Categoría creada"),
             @ApiResponse(responseCode = "400", description = "Datos inválidos",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
@@ -70,6 +77,10 @@ public class CategoriaController {
 
     @Operation(summary = "Actualizar una categoría", description = "Solo ADMIN.")
     @ApiResponses({
+            @ApiResponse(responseCode = "401", description = "Sin token o token inválido",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Solo ADMIN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "200", description = "Categoría actualizada"),
             @ApiResponse(responseCode = "400", description = "Datos inválidos",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
@@ -84,6 +95,10 @@ public class CategoriaController {
 
     @Operation(summary = "Eliminar una categoría", description = "Solo ADMIN. No se puede si tiene productos.")
     @ApiResponses({
+            @ApiResponse(responseCode = "401", description = "Sin token o token inválido",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Solo ADMIN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "204", description = "Categoría eliminada"),
             @ApiResponse(responseCode = "404", description = "Categoría no encontrada",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),

@@ -8,6 +8,8 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -23,7 +25,8 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Convierte las excepciones en respuestas JSON con el mismo formato ({@link ErrorResponse}).
- * Los errores 401 y 403 de seguridad se agregan en la FASE C, junto con Spring Security.
+ * Los 401/403 que ocurren antes de llegar al controlador (sin token, rol incorrecto) los
+ * responde SecurityConfig con este mismo formato.
  */
 @Slf4j
 @RestControllerAdvice
@@ -70,10 +73,15 @@ public class GlobalExceptionHandler {
         return responder(HttpStatus.CONFLICT, "Ya existe un registro con ese valor único", request, null);
     }
 
-    /** Funcionalidad todavía no disponible (por ejemplo, el login antes de la FASE C). */
-    @ExceptionHandler(UnsupportedOperationException.class)
-    public ResponseEntity<ErrorResponse> noImplementado(UnsupportedOperationException ex, HttpServletRequest request) {
-        return responder(HttpStatus.NOT_IMPLEMENTED, ex.getMessage(), request, null);
+    @ExceptionHandler({ CredencialesInvalidasException.class, AuthenticationException.class })
+    public ResponseEntity<ErrorResponse> noAutenticado(RuntimeException ex, HttpServletRequest request) {
+        String mensaje = ex instanceof CredencialesInvalidasException ? ex.getMessage() : "Debes iniciar sesión";
+        return responder(HttpStatus.UNAUTHORIZED, mensaje, request, null);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> sinPermiso(AccessDeniedException ex, HttpServletRequest request) {
+        return responder(HttpStatus.FORBIDDEN, "No tienes permiso para realizar esta acción", request, null);
     }
 
     @ExceptionHandler(Exception.class)

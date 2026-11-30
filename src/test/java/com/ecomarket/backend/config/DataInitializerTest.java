@@ -48,6 +48,18 @@ class DataInitializerTest {
     }
 
     @Test
+    void corrigeLasDosErratasConocidas() {
+        assertThat(DataInitializer.textoCorregido(
+                "Barra de shampoo libre de sulfatos, formmulada con ingredientes de origen natural.",
+                "Barra de shampoo libre de sulfatos, formulada con ingredientes de origen natural."))
+                .isEqualTo("Barra de shampoo libre de sulfatos, formulada con ingredientes de origen natural.");
+        assertThat(DataInitializer.textoCorregido(
+                "Jabon elaborado de forma artesanal con avena y aceite vegetales, apto para piel sensible.",
+                "Jabón elaborado de forma artesanal con avena y aceites vegetales, apto para piel sensible."))
+                .isEqualTo("Jabón elaborado de forma artesanal con avena y aceites vegetales, apto para piel sensible.");
+    }
+
+    @Test
     void tieneTextosCorrectosParaLosSeisProductos() {
         assertThat(DataInitializer.TEXTOS_CORRECTOS).hasSize(6);
     }

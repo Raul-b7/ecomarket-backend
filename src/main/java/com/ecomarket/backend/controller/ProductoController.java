@@ -26,6 +26,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +44,7 @@ public class ProductoController {
             @ApiResponse(responseCode = "200", description = "Lista de productos"),
             @ApiResponse(responseCode = "404", description = "La categoría indicada no existe",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))) })
+    @SecurityRequirements
     @GetMapping
     public List<ProductoResponse> listar(
             @Parameter(description = "Slug de la categoría para filtrar", example = "cuidado-personal")
@@ -55,6 +57,7 @@ public class ProductoController {
             @ApiResponse(responseCode = "200", description = "Producto encontrado"),
             @ApiResponse(responseCode = "404", description = "Producto no encontrado",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))) })
+    @SecurityRequirements
     @GetMapping("/{id}")
     public ProductoResponse obtener(@PathVariable String id) {
         return productoService.obtener(id);
@@ -62,6 +65,10 @@ public class ProductoController {
 
     @Operation(summary = "Crear un producto", description = "Solo ADMIN.")
     @ApiResponses({
+            @ApiResponse(responseCode = "401", description = "Sin token o token inválido",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Solo ADMIN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "201", description = "Producto creado"),
             @ApiResponse(responseCode = "400", description = "Datos inválidos",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
@@ -79,6 +86,10 @@ public class ProductoController {
 
     @Operation(summary = "Actualizar un producto", description = "Solo ADMIN.")
     @ApiResponses({
+            @ApiResponse(responseCode = "401", description = "Sin token o token inválido",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Solo ADMIN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "200", description = "Producto actualizado"),
             @ApiResponse(responseCode = "400", description = "Datos inválidos",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
@@ -93,6 +104,10 @@ public class ProductoController {
 
     @Operation(summary = "Eliminar un producto", description = "Solo ADMIN.")
     @ApiResponses({
+            @ApiResponse(responseCode = "401", description = "Sin token o token inválido",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Solo ADMIN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "204", description = "Producto eliminado"),
             @ApiResponse(responseCode = "404", description = "Producto no encontrado",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))) })

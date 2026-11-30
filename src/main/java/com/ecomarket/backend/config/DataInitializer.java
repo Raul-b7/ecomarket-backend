@@ -98,6 +98,13 @@ public class DataInitializer implements CommandLineRunner {
 
     static final String RESPALDO_TILDES = "productos_respaldo_tildes";
 
+    /** Errores de tipeo de la carga inicial en Atlas: texto exacto con error → texto correcto. */
+    static final Map<String, String> ERRATAS = Map.of(
+            "Barra de shampoo libre de sulfatos, formmulada con ingredientes de origen natural.",
+            "Barra de shampoo libre de sulfatos, formulada con ingredientes de origen natural.",
+            "Jabon elaborado de forma artesanal con avena y aceite vegetales, apto para piel sensible.",
+            "Jabón elaborado de forma artesanal con avena y aceites vegetales, apto para piel sensible.");
+
     private static final Map<Rol, String> NOMBRES_DEMO = Map.of(
             Rol.ADMIN, "Administrador EcoMarket",
             Rol.VENDEDOR, "Vendedor EcoMarket",
@@ -137,12 +144,16 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     /**
-     * Devuelve el texto correcto si el actual se diferencia SOLO en tildes o mayúsculas;
-     * en cualquier otro caso (por ejemplo, un texto editado por el ADMIN) devuelve null.
+     * Devuelve el texto correcto si el actual se diferencia SOLO en tildes o mayúsculas, o si
+     * es una de las {@link #ERRATAS} conocidas; en cualquier otro caso (por ejemplo, un texto
+     * editado por el ADMIN) devuelve null.
      */
     static String textoCorregido(String actual, String correcto) {
         if (actual == null || correcto == null || actual.equals(correcto)) {
             return null;
+        }
+        if (correcto.equals(ERRATAS.get(actual))) {
+            return correcto;
         }
         return sinTildes(actual).equals(sinTildes(correcto)) ? correcto : null;
     }
