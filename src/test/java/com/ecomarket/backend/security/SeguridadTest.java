@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -24,8 +25,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.ecomarket.backend.controller.BoletaController;
+import com.ecomarket.backend.controller.AuthController;
 import com.ecomarket.backend.controller.ProductoController;
 import com.ecomarket.backend.controller.UsuarioController;
+import com.ecomarket.backend.dto.AuthDtos.LoginResponse;
 import com.ecomarket.backend.dto.BoletaDtos.BoletaRequest;
 import com.ecomarket.backend.dto.BoletaDtos.BoletaResponse;
 import com.ecomarket.backend.model.EstadoBoleta;
@@ -33,6 +36,7 @@ import com.ecomarket.backend.model.Rol;
 import com.ecomarket.backend.model.Usuario;
 import com.ecomarket.backend.repository.UsuarioRepository;
 import com.ecomarket.backend.service.BoletaService;
+import com.ecomarket.backend.service.AuthService;
 import com.ecomarket.backend.service.ProductoService;
 import com.ecomarket.backend.service.UsuarioService;
 
@@ -40,7 +44,8 @@ import com.ecomarket.backend.service.UsuarioService;
  * Prueba las reglas de acceso por rol con peticiones HTTP simuladas (MockMvc) y tokens
  * JWT reales firmados con una clave de prueba. Los servicios están simulados.
  */
-@WebMvcTest(controllers = { UsuarioController.class, ProductoController.class, BoletaController.class },
+@WebMvcTest(controllers = { AuthController.class, UsuarioController.class, ProductoController.class,
+        BoletaController.class },
         properties = "jwt.secret=" + SeguridadTest.SECRETO)
 @Import({ SecurityConfig.class, JwtService.class })
 class SeguridadTest {
@@ -54,6 +59,8 @@ class SeguridadTest {
     private UsuarioRepository usuarioRepository;
     @MockitoBean
     private UsuarioService usuarioService;
+    @MockitoBean
+    private AuthService authService;
     @MockitoBean
     private ProductoService productoService;
     @MockitoBean
@@ -98,6 +105,28 @@ class SeguridadTest {
     }
 
     @Test
+    void renovarConTokenValidoDevuelveUnTokenNuevo() throws Exception {
+        when(authService.renovar("id-admin"))
+                .thenReturn(new LoginResponse("token-renovado", "ADMIN", null, "id-admin@correo.cl", Rol.ADMIN, null));
+
+        mockMvc.perform(post("/api/v1/auth/refresh").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("token-renovado"))
+                .andExpect(jsonPath("$.rol").value("ADMIN"));
+
+        verify(authService).renovar("id-admin");
+    }
+
+    @Test
+    void renovarSinTokenOVencidoResponde401() throws Exception {
+        String vencido = "Bearer " + new JwtService(SECRETO, -1).generarToken(admin);
+
+        mockMvc.perform(post("/api/v1/auth/refresh")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/auth/refresh").header(HttpHeaders.AUTHORIZATION, vencido))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void usuarioDesactivadoPierdeElAccesoAunqueSuTokenSeaValido() throws Exception {
         String token = bearer(admin);
         admin.setActivo(false);
@@ -137,7 +166,9 @@ class SeguridadTest {
     @Test
     void clienteCompraComoElUsuarioDelToken() throws Exception {
         when(boletaService.crear(eq("id-cliente"), any(BoletaRequest.class))).thenReturn(new BoletaResponse("b1", 1L,
-                Instant.now(), "id-cliente", "CLIENTE", "id-cliente@correo.cl", 3490, 0, null, 2990, 6480,
+                Instant.now(), "id-cliente", "CLIENTE", "id-cliente@correo.cl", "Av. Central 123",
+                new BigDecimal("3490.00"),
+                new BigDecimal("0.00"), null, new BigDecimal("2990.00"), new BigDecimal("6480.00"),
                 EstadoBoleta.PAGADA, List.of()));
 
         mockMvc.perform(post("/api/v1/boletas").header(HttpHeaders.AUTHORIZATION, bearer(cliente))

@@ -1,5 +1,6 @@
 package com.ecomarket.backend.model;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -9,10 +10,11 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -45,24 +47,27 @@ public class Boleta {
     @Indexed
     private String usuarioId;
 
-    @NotNull
-    @Min(0)
-    private Integer subtotal;
+    @Size(max = 300, message = "La dirección de envío admite máximo 300 caracteres")
+    private String direccionEnvio;
 
     @NotNull
-    @Min(0)
-    private Integer descuento;
+    @DecimalMin("0.00")
+    private BigDecimal subtotal;
+
+    @NotNull
+    @DecimalMin("0.00")
+    private BigDecimal descuento;
 
     /** Código del cupón aplicado (por ejemplo "ECO10"), o null si no se usó. */
     private String cupon;
 
     @NotNull
-    @Min(0)
-    private Integer envio;
+    @DecimalMin("0.00")
+    private BigDecimal envio;
 
     @NotNull
-    @Min(0)
-    private Integer total;
+    @DecimalMin("0.00")
+    private BigDecimal total;
 
     @NotNull
     @Builder.Default

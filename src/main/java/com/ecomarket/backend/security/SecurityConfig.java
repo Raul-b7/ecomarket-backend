@@ -42,73 +42,94 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-    static final String ORIGEN_FRONTEND = "http://localhost:5173";
+        static final String ORIGEN_FRONTEND = "http://localhost:5173";
 
-    private final JwtAuthFilter jwtAuthFilter;
-    private final ObjectMapper objectMapper;
+        private final JwtAuthFilter jwtAuthFilter;
+        private final ObjectMapper objectMapper;
 
-    @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        http
-                .csrf(AbstractHttpConfigurer::disable)
-                .cors(Customizer.withDefaults())
-                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .httpBasic(AbstractHttpConfigurer::disable)
-                .formLogin(AbstractHttpConfigurer::disable)
-                .authorizeHttpRequests(auth -> auth
-                        // Público
-                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/api/v1/auth/**", "/api/v1/health", "/error").permitAll()
-                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/productos/**", "/api/v1/categorias/**").permitAll()
-                        // Boletas
-                        .requestMatchers(HttpMethod.POST, "/api/v1/boletas").hasAnyRole("CLIENTE", "ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/v1/boletas/mis-boletas").hasAnyRole("CLIENTE", "ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/v1/boletas", "/api/v1/boletas/*")
-                        .hasAnyRole("VENDEDOR", "ADMIN")
-                        // Escritura del catálogo y administración de usuarios: solo ADMIN
-                        .requestMatchers("/api/v1/productos/**", "/api/v1/categorias/**", "/api/v1/usuarios/**",
-                                "/api/v1/boletas/**")
-                        .hasRole("ADMIN")
-                        // Todo lo demás requiere estar autenticado
-                        .anyRequest().authenticated())
-                .exceptionHandling(e -> e
-                        .authenticationEntryPoint((request, response, ex) -> escribirError(request, response,
-                                HttpStatus.UNAUTHORIZED, "Debes iniciar sesión (token ausente, inválido o expirado)"))
-                        .accessDeniedHandler((request, response, ex) -> escribirError(request, response,
-                                HttpStatus.FORBIDDEN, "No tienes permiso para realizar esta acción")))
-                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
-        return http.build();
-    }
+        @Bean
+        public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+                http
+                                .csrf(AbstractHttpConfigurer::disable)
+                                .cors(Customizer.withDefaults())// CORS: solo el frontend de Vite puede llamar a la API
+                                                                // desde el navegador
+                                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                                .httpBasic(AbstractHttpConfigurer::disable)
+                                .formLogin(AbstractHttpConfigurer::disable)
+                                .authorizeHttpRequests(auth -> auth
+                                                // Público
+                                                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                                                .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").authenticated()
+                                                .requestMatchers("/api/v1/auth/**", "/api/v1/health", "/error")
+                                                .permitAll()
+                                                .requestMatchers("/swagger-ui.html", "/swagger-ui/**",
+                                                                "/v3/api-docs/**")
+                                                .permitAll()
+                                                .requestMatchers(HttpMethod.GET, "/api/v1/productos/**",
+                                                                "/api/v1/categorias/**")
+                                                .permitAll()
+                                                // Boletas
+                                                .requestMatchers(HttpMethod.POST, "/api/v1/boletas")
+                                                .hasAnyRole("CLIENTE", "ADMIN")
+                                                .requestMatchers(HttpMethod.GET, "/api/v1/boletas/mis-boletas")
+                                                .hasAnyRole("CLIENTE", "ADMIN")
+                                                .requestMatchers(HttpMethod.GET, "/api/v1/boletas", "/api/v1/boletas/*")
+                                                .hasAnyRole("VENDEDOR", "ADMIN")
+                                                // Escritura del catálogo y administración de usuarios: solo ADMIN
+                                                .requestMatchers("/api/v1/productos/**", "/api/v1/categorias/**",
+                                                                "/api/v1/usuarios/**",
+                                                                "/api/v1/boletas/**")
+                                                .hasRole("ADMIN")
+                                                // Todo lo demás requiere estar autenticado
+                                                .anyRequest().authenticated())
+                                .exceptionHandling(e -> e
+                                                .authenticationEntryPoint((request, response, ex) -> escribirError(
+                                                                request, response,
+                                                                HttpStatus.UNAUTHORIZED,
+                                                                "Debes iniciar sesión (token ausente, inválido o expirado)"))
+                                                .accessDeniedHandler((request, response, ex) -> escribirError(request,
+                                                                response,
+                                                                HttpStatus.FORBIDDEN,
+                                                                "No tienes permiso para realizar esta acción")))
+                                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+                return http.build();
+        }
 
-    /** El filtro JWT solo debe correr dentro de la cadena de seguridad, no también como filtro general. */
-    @Bean
-    public FilterRegistrationBean<JwtAuthFilter> registroJwtAuthFilter(JwtAuthFilter filtro) {
-        FilterRegistrationBean<JwtAuthFilter> registro = new FilterRegistrationBean<>(filtro);
-        registro.setEnabled(false);
-        return registro;
-    }
+        /**
+         * El filtro JWT solo debe correr dentro de la cadena de seguridad, no también
+         * como filtro general.
+         */
+        @Bean
+        public FilterRegistrationBean<JwtAuthFilter> registroJwtAuthFilter(JwtAuthFilter filtro) {
+                FilterRegistrationBean<JwtAuthFilter> registro = new FilterRegistrationBean<>(filtro);
+                registro.setEnabled(false);
+                return registro;
+        }
 
-    /** CORS: solo el frontend de Vite puede llamar a la API desde el navegador. */
-    @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
-        CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of(ORIGEN_FRONTEND));
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
-        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/api/**", config);
-        return source;
-    }
+        /** CORS: solo el frontend de Vite puede llamar a la API desde el navegador. */
+        @Bean
+        public CorsConfigurationSource corsConfigurationSource() {
+                CorsConfiguration config = new CorsConfiguration();
+                config.setAllowedOrigins(List.of(ORIGEN_FRONTEND));
+                config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+                config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+                UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+                source.registerCorsConfiguration("/api/**", config);
+                return source;
+        }
 
-    /** Escribe los errores 401 y 403 con el mismo formato JSON que el resto de la API. */
-    private void escribirError(HttpServletRequest request, HttpServletResponse response, HttpStatus status,
-            String mensaje) throws IOException {
-        response.setStatus(status.value());
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setCharacterEncoding("UTF-8");
-        ErrorResponse error = new ErrorResponse(Instant.now(), status.value(), status.getReasonPhrase(), mensaje,
-                request.getRequestURI(), null);
-        objectMapper.writeValue(response.getOutputStream(), error);
-    }
+        /**
+         * Escribe los errores 401 y 403 con el mismo formato JSON que el resto de la
+         * API.
+         */
+        private void escribirError(HttpServletRequest request, HttpServletResponse response, HttpStatus status,
+                        String mensaje) throws IOException {
+                response.setStatus(status.value());
+                response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                response.setCharacterEncoding("UTF-8");
+                ErrorResponse error = new ErrorResponse(Instant.now(), status.value(), status.getReasonPhrase(),
+                                mensaje,
+                                request.getRequestURI(), null);
+                objectMapper.writeValue(response.getOutputStream(), error);
+        }
 }

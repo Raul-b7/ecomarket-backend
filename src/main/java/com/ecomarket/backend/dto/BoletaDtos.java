@@ -1,5 +1,6 @@
 package com.ecomarket.backend.dto;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
@@ -15,6 +16,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 /** DTOs de boletas (compras). */
 public final class BoletaDtos {
@@ -42,12 +44,20 @@ public final class BoletaDtos {
             List<ItemCompraRequest> items,
 
             @Schema(example = "ECO10", description = "Opcional")
-            String cupon) {
+            String cupon,
+
+            @Schema(example = "Av. Central 123, Santiago", description = "Opcional; usa la dirección del usuario si se omite")
+            @Size(max = 300, message = "La dirección de envío admite máximo 300 caracteres")
+            String direccionEnvio) {
+
+        public BoletaRequest(List<ItemCompraRequest> items, String cupon) {
+            this(items, cupon, null);
+        }
     }
 
     @Schema(description = "Línea de la boleta")
-    public record DetalleBoletaResponse(String productoId, String nombreProducto, Integer precioUnitario,
-            Integer cantidad, Integer subtotal) {
+    public record DetalleBoletaResponse(String productoId, String nombreProducto, BigDecimal precioUnitario,
+            Integer cantidad, BigDecimal subtotal) {
 
         public static DetalleBoletaResponse de(DetalleBoleta d) {
             return new DetalleBoletaResponse(d.getProductoId(), d.getNombreProducto(), d.getPrecioUnitario(),
@@ -63,11 +73,12 @@ public final class BoletaDtos {
             String usuarioId,
             @Schema(example = "Ana Pérez", description = "Null si el usuario ya no existe") String usuarioNombre,
             @Schema(example = "ana@correo.cl", description = "Null si el usuario ya no existe") String usuarioEmail,
-            @Schema(example = "15980") Integer subtotal,
-            @Schema(example = "1598") Integer descuento,
+            @Schema(example = "Av. Central 123, Santiago") String direccionEnvio,
+            @Schema(example = "15980.00") BigDecimal subtotal,
+            @Schema(example = "1598.00") BigDecimal descuento,
             @Schema(example = "ECO10") String cupon,
-            @Schema(example = "2990") Integer envio,
-            @Schema(example = "17372") Integer total,
+            @Schema(example = "2990.00") BigDecimal envio,
+            @Schema(example = "17372.00") BigDecimal total,
             EstadoBoleta estado,
             List<DetalleBoletaResponse> detalles) {
 
@@ -75,8 +86,8 @@ public final class BoletaDtos {
         public static BoletaResponse de(Boleta b, Usuario cliente) {
             return new BoletaResponse(b.getId(), b.getNumero(), b.getFecha(), b.getUsuarioId(),
                     cliente != null ? cliente.getNombre() : null, cliente != null ? cliente.getEmail() : null,
-                    b.getSubtotal(), b.getDescuento(), b.getCupon(), b.getEnvio(), b.getTotal(), b.getEstado(),
-                    b.getDetalles().stream().map(DetalleBoletaResponse::de).toList());
+                    b.getDireccionEnvio(), b.getSubtotal(), b.getDescuento(), b.getCupon(), b.getEnvio(),
+                    b.getTotal(), b.getEstado(), b.getDetalles().stream().map(DetalleBoletaResponse::de).toList());
         }
     }
 }

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -52,8 +53,10 @@ class BoletaServiceTest {
 
     @BeforeEach
     void preparar() {
-        miel = Producto.builder().id("miel").nombre("Miel orgánica 500g").precio(7990).stock(10).build();
-        jabon = Producto.builder().id("jabon").nombre("Jabón artesanal de avena").precio(3490).stock(1).build();
+        miel = Producto.builder().id("miel").nombre("Miel orgánica 500g")
+                .precio(new BigDecimal("7990.00")).stock(10).build();
+        jabon = Producto.builder().id("jabon").nombre("Jabón artesanal de avena")
+                .precio(new BigDecimal("3490.00")).stock(1).build();
     }
 
     private static BoletaRequest compra(String cupon, ItemCompraRequest... items) {
@@ -78,15 +81,15 @@ class BoletaServiceTest {
 
         BoletaResponse boleta = boletaService.crear(USUARIO, compra(null, item("miel", 2), item("jabon", 1)));
 
-        assertThat(boleta.subtotal()).isEqualTo(2 * 7990 + 3490);
-        assertThat(boleta.descuento()).isZero();
-        assertThat(boleta.envio()).isEqualTo(2990);
-        assertThat(boleta.total()).isEqualTo(19470 + 2990);
+        assertThat(boleta.subtotal()).isEqualByComparingTo("19470.00");
+        assertThat(boleta.descuento()).isEqualByComparingTo("0.00");
+        assertThat(boleta.envio()).isEqualByComparingTo("2990.00");
+        assertThat(boleta.total()).isEqualByComparingTo("22460.00");
         assertThat(boleta.numero()).isEqualTo(8L);
         assertThat(boleta.estado()).isEqualTo(EstadoBoleta.PAGADA);
         assertThat(boleta.usuarioId()).isEqualTo(USUARIO);
         assertThat(boleta.detalles()).hasSize(2);
-        assertThat(boleta.detalles().get(0).subtotal()).isEqualTo(15980);
+        assertThat(boleta.detalles().get(0).subtotal()).isEqualByComparingTo("15980.00");
         assertThat(miel.getStock()).isEqualTo(8);
         assertThat(jabon.getStock()).isZero();
         verify(productoRepository).saveAll(anyList());
@@ -126,15 +129,59 @@ class BoletaServiceTest {
         BoletaResponse boleta = boletaService.crear(USUARIO, compra(" eco10 ", item("miel", 2), item("jabon", 1)));
 
         assertThat(boleta.cupon()).isEqualTo("ECO10");
-        assertThat(boleta.descuento()).isEqualTo(1947);
-        assertThat(boleta.total()).isEqualTo(19470 - 1947 + 2990);
+        assertThat(boleta.descuento()).isEqualByComparingTo("1947.00");
+        assertThat(boleta.total()).isEqualByComparingTo("20513.00");
     }
 
     @Test
-    void descuentoSeRedondeaAlPesoComoEnElFrontend() {
-        assertThat(BoletaService.calcularDescuento(3495, "ECO10")).isEqualTo(350);
-        assertThat(BoletaService.calcularDescuento(3494, "ECO10")).isEqualTo(349);
-        assertThat(BoletaService.calcularDescuento(3495, null)).isZero();
+    void descuentoSeRedondeaADosDecimalesComoEnElFrontend() {
+        assertThat(BoletaService.calcularDescuento(new BigDecimal("3495.00"), "ECO10"))
+                .isEqualByComparingTo("349.50");
+        assertThat(BoletaService.calcularDescuento(new BigDecimal("3495.05"), "ECO10"))
+                .isEqualByComparingTo("349.51");
+        assertThat(BoletaService.calcularDescuento(new BigDecimal("3495.00"), null))
+                .isEqualByComparingTo("0.00");
+    }
+
+    @Test
+    void conservaDecimalesEnElPrecioYSubtotalDeLaCompra() {
+        Producto productoDecimal = Producto.builder().id("decimal").nombre("Producto decimal")
+                .precio(new BigDecimal("12.35")).stock(2).build();
+        when(productoRepository.findById("decimal")).thenReturn(Optional.of(productoDecimal));
+        when(boletaRepository.findTopByOrderByNumeroDesc()).thenReturn(Optional.empty());
+        simularGuardadoDeBoleta();
+
+        BoletaResponse boleta = boletaService.crear(USUARIO, compra(null, item("decimal", 2)));
+
+        assertThat(boleta.detalles().get(0).precioUnitario()).isEqualByComparingTo("12.35");
+        assertThat(boleta.detalles().get(0).subtotal()).isEqualByComparingTo("24.70");
+        assertThat(boleta.subtotal()).isEqualByComparingTo("24.70");
+        assertThat(boleta.total()).isEqualByComparingTo("3014.70");
+    }
+
+    @Test
+    void guardaLaDireccionDeEnvioIndicadaEnElCheckout() {
+        when(productoRepository.findById("miel")).thenReturn(Optional.of(miel));
+        when(boletaRepository.findTopByOrderByNumeroDesc()).thenReturn(Optional.empty());
+        simularGuardadoDeBoleta();
+
+        BoletaResponse boleta = boletaService.crear(USUARIO,
+                new BoletaRequest(List.of(item("miel", 1)), null, "  Av. Central 123, Santiago  "));
+
+        assertThat(boleta.direccionEnvio()).isEqualTo("Av. Central 123, Santiago");
+    }
+
+    @Test
+    void usaLaDireccionDelPerfilCuandoLaPeticionNoIncluyeDireccion() {
+        when(usuarioService.buscar(USUARIO)).thenReturn(
+                Usuario.builder().id(USUARIO).direccion("Av. Guardada 456").build());
+        when(productoRepository.findById("miel")).thenReturn(Optional.of(miel));
+        when(boletaRepository.findTopByOrderByNumeroDesc()).thenReturn(Optional.empty());
+        simularGuardadoDeBoleta();
+
+        BoletaResponse boleta = boletaService.crear(USUARIO, compra(null, item("miel", 1)));
+
+        assertThat(boleta.direccionEnvio()).isEqualTo("Av. Guardada 456");
     }
 
     @Test

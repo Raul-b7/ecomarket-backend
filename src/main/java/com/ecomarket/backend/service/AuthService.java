@@ -41,7 +41,16 @@ public class AuthService {
         if (!usuario.isActivo()) {
             throw new CredencialesInvalidasException("La cuenta está desactivada");
         }
-        return new LoginResponse(jwtService.generarToken(usuario), usuario.getNombre(), usuario.getEmail(),
-                usuario.getRol());
+        return new LoginResponse(jwtService.generarToken(usuario), usuario.getNombre(), usuario.getApellidos(),
+                usuario.getEmail(), usuario.getRol(), usuario.getDireccion());
+    }
+
+    /** Renueva el token de un usuario autenticado, usando sus datos y rol actuales. */
+    public LoginResponse renovar(String usuarioId) {
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .filter(Usuario::isActivo)
+                .orElseThrow(() -> new CredencialesInvalidasException("La sesión ya no es válida"));
+        return new LoginResponse(jwtService.generarToken(usuario), usuario.getNombre(), usuario.getApellidos(),
+                usuario.getEmail(), usuario.getRol(), usuario.getDireccion());
     }
 }

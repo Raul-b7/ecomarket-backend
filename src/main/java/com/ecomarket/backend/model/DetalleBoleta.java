@@ -1,5 +1,8 @@
 package com.ecomarket.backend.model;
 
+import java.math.BigDecimal;
+
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -27,14 +30,14 @@ public class DetalleBoleta {
     private String nombreProducto;
 
     @NotNull
-    @Min(value = 0, message = "El precio unitario no puede ser negativo")
-    private Integer precioUnitario;
+    @DecimalMin(value = "0.00", message = "El precio unitario no puede ser negativo")
+    private BigDecimal precioUnitario;
 
     @NotNull
     @Min(value = 1, message = "La cantidad mínima es 1")
     private Integer cantidad;
 
     @NotNull
-    @Min(value = 0, message = "El subtotal no puede ser negativo")
-    private Integer subtotal;
+    @DecimalMin(value = "0.00", message = "El subtotal no puede ser negativo")
+    private BigDecimal subtotal;
 }

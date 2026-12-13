@@ -1,5 +1,7 @@
 package com.ecomarket.backend.model;
 
+import java.time.LocalDate;
+
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -7,6 +9,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -27,7 +30,28 @@ public class Usuario {
     private String id;
 
     @NotBlank(message = "El nombre es obligatorio")
+    @Size(max = 50, message = "El nombre admite máximo 50 caracteres")
     private String nombre;
+
+    @NotBlank(message = "Los apellidos son obligatorios")
+    @Size(max = 100, message = "Los apellidos admiten máximo 100 caracteres")
+    private String apellidos;
+
+    @NotBlank(message = "El RUN es obligatorio")
+    @RunValido
+    private String run;
+
+    private LocalDate fechaNacimiento;
+
+    @NotBlank(message = "La región es obligatoria")
+    private String region;
+
+    @NotBlank(message = "La comuna es obligatoria")
+    private String comuna;
+
+    @NotBlank(message = "La dirección es obligatoria")
+    @Size(max = 300, message = "La dirección admite máximo 300 caracteres")
+    private String direccion;
 
     @NotBlank(message = "El email es obligatorio")
     @Email(message = "El email no es válido")

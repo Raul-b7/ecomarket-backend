@@ -1,10 +1,14 @@
 package com.ecomarket.backend.dto;
 
+import java.math.BigDecimal;
+
 import com.ecomarket.backend.model.Categoria;
 import com.ecomarket.backend.model.Producto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -23,6 +27,11 @@ public final class ProductoDtos {
             @Pattern(regexp = Patrones.SLUG, message = Patrones.SLUG_MENSAJE)
             String slug,
 
+            @Schema(example = "ECO-MIEL-500")
+            @NotBlank(message = "El código del producto es obligatorio")
+            @Size(min = 3, message = "El código del producto debe tener al menos 3 caracteres")
+            String codigo,
+
             @Schema(example = "Miel orgánica 500g")
             @NotBlank(message = "El nombre es obligatorio")
             @Size(max = 100, message = "El nombre admite máximo 100 caracteres")
@@ -34,13 +43,18 @@ public final class ProductoDtos {
 
             @Schema(example = "7990")
             @NotNull(message = "El precio es obligatorio")
-            @Min(value = 0, message = "El precio no puede ser negativo")
-            Integer precio,
+            @DecimalMin(value = "0.00", message = "El precio no puede ser negativo")
+            @Digits(integer = 10, fraction = 2, message = "El precio admite hasta 2 decimales")
+            BigDecimal precio,
 
             @Schema(example = "50")
             @NotNull(message = "El stock es obligatorio")
             @Min(value = 0, message = "El stock no puede ser negativo")
             Integer stock,
+
+            @Schema(example = "5", description = "Umbral de alerta de stock; opcional")
+            @Min(value = 0, message = "El stock crítico no puede ser negativo")
+            Integer stockCritico,
 
             @Schema(example = "/image/Miel orgánica 500g-1.png")
             String imagen,
@@ -57,10 +71,12 @@ public final class ProductoDtos {
     public record ProductoResponse(
             String id,
             String slug,
+            String codigo,
             String nombre,
             String descripcion,
-            Integer precio,
+            BigDecimal precio,
             Integer stock,
+            Integer stockCritico,
             String imagen,
             String alt,
             String categoriaId,
@@ -69,8 +85,9 @@ public final class ProductoDtos {
 
         /** @param categoria puede ser null si la categoría ya no existe. */
         public static ProductoResponse de(Producto p, Categoria categoria) {
-            return new ProductoResponse(p.getId(), p.getSlug(), p.getNombre(), p.getDescripcion(), p.getPrecio(),
-                    p.getStock(), p.getImagen(), p.getAlt(), p.getCategoriaId(),
+            return new ProductoResponse(p.getId(), p.getSlug(),
+                    p.getCodigo() != null ? p.getCodigo() : p.getSlug(), p.getNombre(), p.getDescripcion(),
+                    p.getPrecio(), p.getStock(), p.getStockCritico(), p.getImagen(), p.getAlt(), p.getCategoriaId(),
                     categoria != null ? categoria.getSlug() : null,
                     categoria != null ? categoria.getNombre() : null);
         }

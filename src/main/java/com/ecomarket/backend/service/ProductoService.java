@@ -1,5 +1,7 @@
 package com.ecomarket.backend.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -78,10 +80,12 @@ public class ProductoService {
 
     private void copiarDatos(ProductoRequest request, Producto producto) {
         producto.setSlug(request.slug());
+        producto.setCodigo(request.codigo());
         producto.setNombre(request.nombre().trim());
         producto.setDescripcion(request.descripcion());
-        producto.setPrecio(request.precio());
+        producto.setPrecio(request.precio().setScale(2, RoundingMode.HALF_UP));
         producto.setStock(request.stock());
+        producto.setStockCritico(request.stockCritico());
         producto.setImagen(request.imagen());
         producto.setAlt(request.alt());
         producto.setCategoriaId(request.categoriaId());

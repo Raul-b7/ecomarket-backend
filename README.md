@@ -44,7 +44,7 @@ Las credenciales **no se suben a GitHub**. Copia `.env.example` como `.env` en l
 ## Cómo ejecutar
 
 ```bash
-git clone <URL-del-repositorio-backend>
+git clone https://github.com/Raul-b7/ecomarket-backend.git
 cd ecomarket-backend
 # crear el archivo .env (ver la sección anterior)
 

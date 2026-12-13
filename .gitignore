@@ -32,5 +32,8 @@ build/
 ### VS Code ###
 .vscode/
 
+# Herramientas locales de migración (no forman parte del proyecto)
+.github/
+
 ### Variables de entorno (credenciales) ###
 .env

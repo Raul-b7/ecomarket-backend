@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -40,8 +41,8 @@ class ProductoServiceTest {
             .slug("alimentos-organicos").build();
 
     private static ProductoRequest request(String slug, String categoriaId) {
-        return new ProductoRequest(slug, "Miel orgánica 500g", "Miel pura", 7990, 50, "/image/miel.png", "Miel",
-                categoriaId);
+        return new ProductoRequest(slug, "ECO-MIEL-500", "Miel orgánica 500g", "Miel pura",
+                new BigDecimal("7990.50"), 50, 5, "/image/miel.png", "Miel", categoriaId);
     }
 
     @Test
@@ -57,7 +58,10 @@ class ProductoServiceTest {
         ProductoResponse creado = productoService.crear(request("miel-organica-500g", "cat-1"));
 
         assertThat(creado.id()).isEqualTo("prod-1");
+        assertThat(creado.codigo()).isEqualTo("ECO-MIEL-500");
         assertThat(creado.stock()).isEqualTo(50);
+        assertThat(creado.precio()).isEqualByComparingTo("7990.50");
+        assertThat(creado.stockCritico()).isEqualTo(5);
         assertThat(creado.categoriaSlug()).isEqualTo("alimentos-organicos");
     }
 

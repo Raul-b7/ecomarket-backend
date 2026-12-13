@@ -3,6 +3,7 @@ package com.ecomarket.backend.service;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -42,6 +43,12 @@ public class UsuarioService {
         validarEmailDisponible(email);
         Usuario usuario = Usuario.builder()
                 .nombre(request.nombre().trim())
+                .apellidos(request.apellidos().trim())
+                .run(request.run().trim().toUpperCase(Locale.ROOT))
+                .fechaNacimiento(request.fechaNacimiento())
+                .region(request.region())
+                .comuna(request.comuna())
+                .direccion(request.direccion().trim())
                 .email(email)
                 .password(passwordEncoder.encode(request.password()))
                 .rol(request.rol())
@@ -52,7 +59,9 @@ public class UsuarioService {
 
     /** Registro público: siempre crea un CLIENTE activo. */
     public UsuarioResponse registrarCliente(RegistroRequest request) {
-        return crear(new UsuarioRequest(request.nombre(), request.email(), request.password(), Rol.CLIENTE, true));
+        return crear(new UsuarioRequest(request.nombre(), request.apellidos(), request.run(),
+                request.fechaNacimiento(), request.region(), request.comuna(), request.direccion(),
+                request.email(), request.password(), Rol.CLIENTE, true));
     }
 
     /** Actualiza los datos. Si no viene password, se mantiene la actual. */
@@ -65,6 +74,12 @@ public class UsuarioService {
                     throw new ConflictoException("El email '" + email + "' ya está registrado");
                 });
         usuario.setNombre(request.nombre().trim());
+        usuario.setApellidos(request.apellidos().trim());
+        usuario.setRun(request.run().trim().toUpperCase(Locale.ROOT));
+        usuario.setFechaNacimiento(request.fechaNacimiento());
+        usuario.setRegion(request.region());
+        usuario.setComuna(request.comuna());
+        usuario.setDireccion(request.direccion().trim());
         usuario.setEmail(email);
         usuario.setRol(request.rol());
         usuario.setActivo(request.activo());

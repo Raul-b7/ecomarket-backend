@@ -1,5 +1,7 @@
 package com.ecomarket.backend.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -35,8 +37,8 @@ import lombok.RequiredArgsConstructor;
 public class BoletaService {
 
     /** Cupones válidos y su porcentaje de descuento (igual que en el frontend). */
-    static final Map<String, Double> CUPONES = Map.of("ECO10", 0.10);
-    static final int COSTO_ENVIO = 2990;
+    static final Map<String, BigDecimal> CUPONES = Map.of("ECO10", new BigDecimal("0.10"));
+    static final BigDecimal COSTO_ENVIO = new BigDecimal("2990.00");
 
     private final BoletaRepository boletaRepository;
     private final ProductoRepository productoRepository;
@@ -57,7 +59,7 @@ public class BoletaService {
         // 1. Validar todo antes de modificar nada (si algo falla, el stock queda intacto).
         List<Producto> productos = new ArrayList<>();
         List<DetalleBoleta> detalles = new ArrayList<>();
-        int subtotal = 0;
+        BigDecimal subtotal = new BigDecimal("0.00");
         for (Map.Entry<String, Integer> item : cantidades.entrySet()) {
             Producto producto = productoRepository.findById(item.getKey())
                     .orElseThrow(() -> new RecursoNoEncontradoException("Producto", item.getKey()));
@@ -65,8 +67,9 @@ public class BoletaService {
             if (producto.getStock() < cantidad) {
                 throw new StockInsuficienteException(producto.getNombre(), producto.getStock(), cantidad);
             }
-            int subtotalLinea = producto.getPrecio() * cantidad;
-            subtotal += subtotalLinea;
+            BigDecimal subtotalLinea = producto.getPrecio().multiply(BigDecimal.valueOf(cantidad))
+                    .setScale(2, RoundingMode.HALF_UP);
+            subtotal = subtotal.add(subtotalLinea);
             productos.add(producto);
             detalles.add(DetalleBoleta.builder()
                     .productoId(producto.getId())
@@ -78,8 +81,8 @@ public class BoletaService {
         }
 
         // 2. Calcular montos: el descuento se aplica solo sobre los productos, no sobre el envío.
-        int descuento = calcularDescuento(subtotal, cupon);
-        int total = subtotal - descuento + COSTO_ENVIO;
+        BigDecimal descuento = calcularDescuento(subtotal, cupon);
+        BigDecimal total = subtotal.subtract(descuento).add(COSTO_ENVIO);
 
         // 3. Descontar stock y guardar la boleta.
         for (Producto producto : productos) {
@@ -87,10 +90,18 @@ public class BoletaService {
         }
         productoRepository.saveAll(productos);
 
+        String direccionEnvio = request.direccionEnvio();
+        if (direccionEnvio == null || direccionEnvio.isBlank()) {
+            direccionEnvio = cliente != null ? cliente.getDireccion() : null;
+        } else {
+            direccionEnvio = direccionEnvio.trim();
+        }
+
         Boleta boleta = Boleta.builder()
                 .numero(siguienteNumero())
                 .fecha(Instant.now())
                 .usuarioId(usuarioId)
+                .direccionEnvio(direccionEnvio)
                 .subtotal(subtotal)
                 .descuento(descuento)
                 .cupon(cupon)
@@ -123,9 +134,11 @@ public class BoletaService {
                 .map(b -> BoletaResponse.de(b, cliente)).toList();
     }
 
-    /** Descuento redondeado al peso, igual que el frontend (Math.round). */
-    static int calcularDescuento(int subtotal, String cupon) {
-        return cupon == null ? 0 : (int) Math.round(subtotal * CUPONES.get(cupon));
+    /** Descuento redondeado a dos decimales, igual que el frontend. */
+    static BigDecimal calcularDescuento(BigDecimal subtotal, String cupon) {
+        return cupon == null
+                ? new BigDecimal("0.00")
+                : subtotal.multiply(CUPONES.get(cupon)).setScale(2, RoundingMode.HALF_UP);
     }
 
     /** Suma las cantidades si el mismo producto viene repetido en el carrito. */
